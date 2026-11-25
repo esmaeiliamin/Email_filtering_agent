@@ -23,3 +23,31 @@ from src.services.push_notification import PushNotificationService
 from src.storage.azure_report_storage import AzureReportStorage
 from src.storage.local_report_storage import LocalReportStorage
 from src.storage.report_storage import ReportStorage
+
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
+
+# ── Shared singletons ─────────────────────────────────────────────────────────
+
+memory = ShortTermMemory(
+    client=AsyncOpenAI(api_key=settings.openai_api_key),
+    model=settings.openai_model,
+)
+storage: ReportStorage = (
+    AzureReportStorage(
+        connection_string=settings.azure_storage_connection_string,
+        container_name=settings.azure_storage_container,
+    )
+    if settings.azure_storage_connection_string
+    else LocalReportStorage(settings.reports_dir)
+)
+push_service = PushNotificationService(fcm_server_key=settings.fcm_server_key)
+indexer, retriever = create_rag(settings)
+
+classifier = EmailClassifier(settings)
+summarizer = EmailSummarizer(settings)
+followup_service = FollowUpService(settings, memory)
+qa_agent = QAAgent(settings, memory, retriever)
+
+
