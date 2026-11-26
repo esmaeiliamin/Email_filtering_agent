@@ -51,3 +51,34 @@ followup_service = FollowUpService(settings, memory)
 qa_agent = QAAgent(settings, memory, retriever)
 
 
+# ── Application lifecycle ─────────────────────────────────────────────────────
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    pruned = storage.cleanup_old_reports(retention_days=settings.report_retention_days)
+    if pruned:
+        logger.info("Pruned %d old report(s).", pruned)
+
+    existing = storage.get_reports_range(days=settings.report_retention_days)
+    indexer.index_all(existing)
+    logger.info("Indexed %d existing report(s) into vector store.", len(existing))
+
+    logger.info("Email Filtering Agent backend is ready.")
+    yield
+    logger.info("Email Filtering Agent backend shutting down.")
+
+
+app = FastAPI(
+    title="Email Filtering Agent API",
+    description="Backend for the personal email filtering agent (book example).",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
