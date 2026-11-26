@@ -82,3 +82,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── Request / response helpers ────────────────────────────────────────────────
+
+class DeviceRegisterRequest(BaseModel):
+    push_token: str
+
+
+class DeviceRegisterResponse(BaseModel):
+    registered: bool
+    device_count: int
