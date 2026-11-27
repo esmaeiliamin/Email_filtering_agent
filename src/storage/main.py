@@ -153,3 +153,6 @@ async def process_email(request: ProcessEmailRequest) -> ProcessEmailResponse:
         follow_up_message=follow_up_message,
         summary=summary,
     )
+
+
+# ── Follow-up replies ─────────────────────────────────────────────────────────
