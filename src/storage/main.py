@@ -156,3 +156,75 @@ async def process_email(request: ProcessEmailRequest) -> ProcessEmailResponse:
 
 
 # ── Follow-up replies ─────────────────────────────────────────────────────────
+@app.post("/api/followup/reply", tags=["Follow-ups"])
+async def process_followup_reply(request: FollowUpReplyRequest):
+    """Process an external reply to a follow-up message.
+
+    Returns whether the conversation is resolved and, if more information is
+    still needed, the next follow-up message to send.
+    """
+    try:
+        state, next_followup, resolved_category = await followup_service.process_reply(
+            thread_id=request.thread_id,
+            reply_body=request.body,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    if resolved_category:
+        return {
+            "status": "resolved",
+            "resolved_category": resolved_category.value,
+            "next_followup_message": None,
+        }
+
+    return {
+        "status": "pending",
+        "resolved_category": None,
+        "next_followup_message": next_followup,
+    }
+
+
+@app.get("/api/followups/{email_id}", tags=["Follow-ups"])
+async def get_followup_status(email_id: str):
+    """Return the current follow-up status for a given email."""
+    for state in memory.get_all_followup_states().values():
+        if state.email_id == email_id:
+            return {
+                "email_id": email_id,
+                "thread_id": state.thread_id,
+                "status": state.status,
+                "attempts": state.attempts,
+                "max_attempts": state.max_attempts,
+            }
+    raise HTTPException(status_code=404, detail="No follow-up found for this email.")
+
+# ── Reports ───────────────────────────────────────────────────────────────────
+
+@app.get("/api/reports/daily", response_model=DailyReport, tags=["Reports"])
+async def get_today_report() -> DailyReport:
+    """Return today's (UTC) email report."""
+    return storage.get_or_create_report()
+
+
+@app.get("/api/reports/daily/{date}", response_model=DailyReport, tags=["Reports"])
+async def get_report_by_date(date: str) -> DailyReport:
+    """Return the daily report for a specific date (YYYY-MM-DD)."""
+    try:
+        datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Date must be in YYYY-MM-DD format.")
+    return storage.get_or_create_report(date)
+
+
+@app.post("/api/reports/finalize", response_model=DailyReport, tags=["Reports"])
+async def finalize_report(date: Optional[str] = None) -> DailyReport:
+    """Finalize today's report and push a summary notification to all devices."""
+    report = storage.finalize_report(date)
+    indexer.index_report(report)
+    await push_service.send_daily_report_notification(
+        date=report.date, summary_count=len(report.summaries)
+    )
+    return report
+
+# ── Q&A ───────────────────────────────────────────────────────────────────────
