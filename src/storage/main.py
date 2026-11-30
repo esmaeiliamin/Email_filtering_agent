@@ -228,3 +228,11 @@ async def finalize_report(date: Optional[str] = None) -> DailyReport:
     return report
 
 # ── Q&A ───────────────────────────────────────────────────────────────────────
+@app.post("/api/query", response_model=QueryResponse, tags=["Q&A"])
+async def query_emails(request: QueryRequest) -> QueryResponse:
+    """Answer a natural-language question about past email activity."""
+    return await qa_agent.answer(
+        question=request.question,
+        session_id=request.session_id,
+    )
+
