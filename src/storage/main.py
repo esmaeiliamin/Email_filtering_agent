@@ -236,3 +236,4 @@ async def query_emails(request: QueryRequest) -> QueryResponse:
         session_id=request.session_id,
     )
 
+# ── Device registration ───────────────────────────────────────────────────────
