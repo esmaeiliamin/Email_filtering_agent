@@ -237,3 +237,20 @@ async def query_emails(request: QueryRequest) -> QueryResponse:
     )
 
 # ── Device registration ───────────────────────────────────────────────────────
+
+
+@app.post("/api/devices/register", response_model=DeviceRegisterResponse, tags=["Devices"])
+async def register_device(request: DeviceRegisterRequest) -> DeviceRegisterResponse:
+    """Register a mobile device push token to receive notifications."""
+    registered = push_service.register_device(request.push_token)
+    return DeviceRegisterResponse(
+        registered=registered,
+        device_count=push_service.get_registered_count(),
+    )
+
+
+@app.delete("/api/devices/{push_token}", tags=["Devices"])
+async def unregister_device(push_token: str):
+    """Remove a device from the push notification registry."""
+    removed = push_service.unregister_device(push_token)
+    return {"removed": removed}
