@@ -254,3 +254,12 @@ async def unregister_device(push_token: str):
     """Remove a device from the push notification registry."""
     removed = push_service.unregister_device(push_token)
     return {"removed": removed}
+
+# ── Health ────────────────────────────────────────────────────────────────────
+
+@app.get("/api/health", tags=["System"])
+async def health_check():
+    return {
+        "status": "healthy",
+        "registered_devices": push_service.get_registered_count(),
+    }
