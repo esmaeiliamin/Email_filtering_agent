@@ -10,7 +10,7 @@ class ReportStorage(ABC):
     def _today(self) -> str:
         return datetime.now(timezone.utc).strftime("%Y-%m-%d")
     
-     @abstractmethod
+    @abstractmethod
     def get_or_create_report(self, date: Optional[str] = None) -> DailyReport: ...
 
     @abstractmethod
@@ -24,5 +24,27 @@ class ReportStorage(ABC):
 
     # ── Template methods (shared business logic) ──────────────────────────────
 
-    
- 
+
+    def add_summary(self, summary: EmailSummary, date: Optional[str] = None) -> DailyReport:
+        report = self.get_or_create_report(date)
+        report.summaries.append(summary)
+        report.important_count += 1
+        self.save_report(report)
+        return report
+
+    def increment_counter(self, category: str, date: Optional[str] = None) -> None:
+        report = self.get_or_create_report(date)
+        if category == "urgent":
+            report.urgent_count += 1
+        elif category == "ignore":
+            report.ignored_count += 1
+        elif category == "requires_follow_up":
+            report.follow_up_count += 1
+        self.save_report(report)
+
+    def finalize_report(self, date: Optional[str] = None) -> DailyReport:
+        report = self.get_or_create_report(date)
+        report.finalized = True
+        report.finalized_at = datetime.now(timezone.utc)
+        self.save_report(report)
+        return report
